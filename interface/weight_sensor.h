@@ -1,4 +1,3 @@
-
 #ifndef WEIGHT_SENSOR_H
 #define WEIGHT_SENSOR_H
 
@@ -14,4 +13,4 @@ float weight_read_grams(void);
 
 bool weight_detect(bool *present);
 
-#endif
+#endif // WEIGHT_SENSOR_H
