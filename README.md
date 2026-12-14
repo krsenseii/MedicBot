@@ -1,117 +1,84 @@
-# MedicBot - Controlador de estanteria (ESP-IDF 5.5)
+# MedicBot - ESP-NOW + apertura de compuertas (ESP-IDF 5.5)
 
-Proyecto inicial para controlar **tres servomotores independientes** desde un ESP32 mediante el periférico MCPWM de ESP-IDF 5.5. No utiliza multiplexor.
+Proyecto para dos ESP32 independientes: uno en el robot MedicBot y otro en la estanteria. La comunicacion se realiza mediante ESP-NOW, sin router.
 
-## Estructura
+Esta version integra tres salidas MCPWM para servos en el ESP32 de la estanteria. Cuando la estanteria recibe `MSG_DISPENSE_REQ`, abre el servo correspondiente al numero de compartimento.
 
-```text
-MedicBot_Estanteria_ESP_IDF55/
-├── CMakeLists.txt
-├── README.md
-└── main/
-    ├── CMakeLists.txt
-    ├── main.c
-    ├── servo_control.c
-    └── servo_control.h
-```
+## 1. Pines y servos
 
-## Configuración inicial
+Asignacion inicial:
 
-En `main/servo_control.c` se pueden cambiar los GPIO y los ángulos:
+| Compartimento | GPIO de señal |
+|---|---:|
+| 1 | GPIO18 |
+| 2 | GPIO19 |
+| 3 | GPIO21 |
 
-```c
-#define SERVO_1_GPIO 18
-#define SERVO_2_GPIO 19
-#define SERVO_3_GPIO 21
+Los servos se configuran a 50 Hz. En `main/servo_control.c` puedes ajustar:
 
-#define SERVO_CLOSED_ANGLE (-30)
-#define SERVO_OPEN_ANGLE   (30)
-```
+- `SERVO_MIN_PULSE_US` y `SERVO_MAX_PULSE_US` si tu servo necesita otros pulsos.
+- `SERVO_CLOSED_ANGLE` y `SERVO_OPEN_ANGLE` para calibrar las posiciones mecanicas.
+- Los GPIO de `s_servos[]` si el cableado cambia.
 
-Los tres canales utilizan inicialmente:
+**Alimentacion:** alimenta los servos desde una fuente externa adecuada a la tension y corriente de sus modelos. No los alimentes desde un GPIO ni desde el pin 3V3 del ESP32. Une el GND de la fuente de servos con el GND del ESP32. La señal PWM del ESP32 va al cable de señal del servo.
 
-- GPIO 18: servo 1.
-- GPIO 19: servo 2.
-- GPIO 21: servo 3.
-- Frecuencia PWM: 50 Hz.
-- Resolución del temporizador: 1 MHz (1 tick = 1 microsegundo).
-- Rango de pulso de partida: 500-2500 us, igual que el ejemplo MCPWM original de Espressif.
-- Posiciones iniciales: -30 grados (cerrado) y +30 grados (abierto).
+## 2. Seleccionar el firmware de cada placa
 
-Los ángulos son valores iniciales de prueba, no posiciones mecánicas universales. Ajusta el sentido y los límites de cada servo según el montaje. Si un servo gira al revés, intercambia sus ángulos de abierto y cerrado en la configuración.
+En `main/main.c`, cambia esta linea antes de compilar cada ESP32:
 
-## Funciones disponibles
-
-La API está en `main/servo_control.h`:
+Para el robot:
 
 ```c
-ESP_ERROR_CHECK(inicializar_servos());
-
-ESP_ERROR_CHECK(abrir_puerta(1));
-ESP_ERROR_CHECK(cerrar_puerta(1));
-
-ESP_ERROR_CHECK(mover_servo(2, 15));  // Servo 2 a 15 grados
+#define APP_ROLE APP_ROLE_ROBOT
 ```
 
-La numeración empieza en 1. `abrir_puerta(n)` y `cerrar_puerta(n)` actúan sobre el canal de servo n. En el diseño mecánico de doble compuerta, un compartimento puede necesitar dos servos (retenedor y compuerta inferior); en ese caso, la secuencia del compartimento deberá coordinar dos canales.
-
-## Demostración al arrancar
-
-Por defecto, `main/main.c` ejecuta una demostración: cierra los tres servos y después abre/cierra cada uno una vez.
-
-Para desactivar el movimiento automático al arrancar, cambia:
+Para la estanteria:
 
 ```c
-#define EJECUTAR_DEMO_AL_ARRANQUE 1
+#define APP_ROLE APP_ROLE_SHELF
 ```
 
-a:
+Compila y flashea cada placa por separado. Ambas deben usar el mismo canal ESP-NOW (canal 1 en `espnow_link.h`).
+
+## 3. Prueba automatica de apertura
+
+Por defecto, el firmware del robot envia una unica solicitud de prueba al arrancar, al compartimento 1:
 
 ```c
-#define EJECUTAR_DEMO_AL_ARRANQUE 0
+#define SEND_TEST_REQUEST_ON_BOOT 1
+#define TEST_COMPARTMENT 1
 ```
 
-Así se podrán accionar más adelante desde una tarea de comunicación ESP-NOW/Wi-Fi.
+Para probar otro servo, cambia `TEST_COMPARTMENT` a 2 o 3. Despues, cuando integres la navegacion real, cambia `SEND_TEST_REQUEST_ON_BOOT` a `0` y envia la solicitud desde la logica que decida que caja recoger:
 
-## Conexión eléctrica
+```c
+medicbot_espnow_send(MSG_DISPENSE_REQ, numero_compartimento, 0);
+```
 
-Cada servo tiene tres cables:
+## 4. Secuencia de mensajes
 
-| Cable del servo | Conexión |
-|---|---|
-| Señal | GPIO asignado |
-| VCC | Fuente externa regulada de 5 V (o la tensión indicada por el fabricante) |
-| GND | GND de la fuente externa |
+1. El robot envia `HELLO` por broadcast para descubrir la estanteria.
+2. La estanteria responde `HELLO_ACK` y ambas placas aprenden la MAC de la otra.
+3. El robot envia `MSG_DISPENSE_REQ` con `compartment = 1`, `2` o `3`.
+4. La estanteria mueve el servo correspondiente y responde `MSG_ACK` y `MSG_DOOR_OPEN`.
+5. Cuando el robot detecta con el HX711 que ha recibido el paquete, debe enviar `MSG_PICKUP_OK` con el mismo numero de compartimento.
+6. La estanteria cierra el servo y envia `MSG_CLOSE_DONE`.
+7. Si no recibe `MSG_PICKUP_OK` en 10 segundos, cierra por seguridad y envia `MSG_PICKUP_TIMEOUT`.
 
-**Obligatorio:** conectar el GND de la fuente externa con el GND del ESP32. No alimentar los servos desde un GPIO ni desde el pin de 3,3 V de la placa. Dimensionar la fuente para la corriente de arranque/bloqueo de los tres servos. Es recomendable probar primero un servo cada vez, sin carga mecánica, y comprobar que la fuente no cae de tensión.
+Solo se permite una compuerta abierta a la vez. Una solicitud para otro compartimento mientras hay una compuerta abierta responde con `MSG_ERROR`. Una solicitud repetida para el mismo compartimento no vuelve a accionar el servo ni reinicia el timeout.
 
-Comprueba que los GPIO seleccionados están disponibles en tu modelo concreto de placa. En un ESP32 clásico, GPIO 18, 19 y 21 suelen estar disponibles, pero otras placas o periféricos conectados pueden ocuparlos.
+## 5. Compilar
 
-## Compilar y cargar con ESP-IDF 5.5
-
-Abre una terminal ESP-IDF 5.5 y entra en esta carpeta:
+En la consola de ESP-IDF 5.5:
 
 ```bash
-cd MedicBot_Estanteria_ESP_IDF55
 idf.py set-target esp32
 idf.py build
+idf.py -p COM5 flash monitor
 ```
 
-Para cargar el firmware y abrir el monitor:
+Sustituye `COM5` por el puerto serie de la placa. El componente MCPWM se declara como dependencia `esp_driver_mcpwm` en `main/CMakeLists.txt`.
 
-```bash
-idf.py -p COMx flash monitor
-```
+## 6. Importante sobre las pruebas
 
-Sustituye `COMx` por el puerto de tu placa (por ejemplo `COM5` en Windows o `/dev/ttyUSB0` en Linux).
-
-Para limpiar y recompilar desde cero:
-
-```bash
-idf.py fullclean
-idf.py build
-```
-
-## Nota sobre la API MCPWM
-
-Se crea un temporizador y un operador MCPWM por servo, con comparador y generador independientes. Cada canal genera una señal de 50 Hz y puede cambiar de posición sin alterar los otros dos.
+El código integra la orden ESP-NOW con el movimiento del servo, pero no se ha compilado ni ejecutado en una placa física en este entorno. Hay que compilarlo con tu instalación de ESP-IDF 5.5 y comprobar primero el recorrido del servo sin carga, ajustando los ángulos para que no fuerce el mecanismo. El código de HX711 todavía no está integrado: el robot debe enviar `MSG_PICKUP_OK` cuando su lectura de peso confirme una recogida estable.
