@@ -1,8 +1,7 @@
 #ifndef DISTANCE_H
 #define DISTANCE_H
 
-#include <stdint.h>
-
-float ultrasonic(void);
+void distance_init(void);
+float read_ultrasonic(void);
 
 #endif // DISTANCE_H

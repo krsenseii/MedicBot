@@ -4,9 +4,6 @@
 // Inicialización de los motores
 void motores_init(void);
 
-// Detener ambos motores
-void detener(void);
-
 // Movimiento por distancia
 void mover_adelante(float distancia_cm);
 void mover_atras(float distancia_cm);

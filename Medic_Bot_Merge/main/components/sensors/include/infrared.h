@@ -3,6 +3,7 @@
 
 #include <stdbool.h>
 
-bool infrared(void);
+void infrared_init(void);
+bool read_infrared(void);
 
 #endif // INFRARED_H

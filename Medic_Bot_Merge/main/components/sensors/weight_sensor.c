@@ -1,5 +1,12 @@
+// ===========================
+// Bibliotecas privadas
+// ===========================
 
 #include "weight_sensor.h"
+
+// ===========================
+// Bibliotecas publicas
+// ===========================
 
 #include <math.h>
 #include "freertos/FreeRTOS.h"
@@ -25,7 +32,7 @@
 #define DETECT_G 5.0f
 #define RELEASE_G 2.0f
 
-static const char *TAG = "WEIGHT";
+static const char *TAG = "WEIGHT_SENSOR";
 
 static adc_oneshot_unit_handle_t adc_handle;
 static adc_cali_handle_t cali_handle = NULL;
@@ -102,8 +109,6 @@ void weight_init(void)
     }
 
 #endif
-
-    ESP_LOGI(TAG, "ADC inicializado en GPIO34");
 }
 
 /* =========================
@@ -169,12 +174,6 @@ void weight_tare(void)
     zero_voltage = read_average();
 
     object_present = false;
-
-    ESP_LOGI(
-        TAG,
-        "Cero calibrado: %.6f V",
-        zero_voltage
-    );
 }
 
 /* =========================
@@ -194,20 +193,11 @@ bool weight_calibrate(float known_weight_g)
 
     if (fabsf(delta_voltage) < 0.0001f) {
 
-        ESP_LOGE(TAG, "Variacion insuficiente");
-
         return false;
     }
 
     grams_per_volt =
         known_weight_g / delta_voltage;
-
-    ESP_LOGI(
-        TAG,
-        "Calibracion: %.3f g/V",
-        grams_per_volt
-    );
-
     return true;
 }
 
@@ -264,6 +254,5 @@ bool weight_detect(bool *present)
             weight
         );
     }
-
     return changed;
 }

@@ -102,7 +102,7 @@ void motores_init(void) {
 }
 
 // Función auxiliar para controlar velocidad y sentido de cada motor (-255 a 255)
-void set_velocidad_motores(int vel_izq, int vel_der) {
+static void set_velocidad_motores(int vel_izq, int vel_der) {
 
     // Control Motor Izquierdo 
     if (vel_izq > 0) {
@@ -139,7 +139,7 @@ void set_velocidad_motores(int vel_izq, int vel_der) {
 // 3. FUNCIONES DE MOVIMIENTO POR DISTANCIA Y ÁNGULO
 // ==========================================
 
-void detener(void) {
+static void detener(void) {
     set_velocidad_motores(0, 0);
 }
 

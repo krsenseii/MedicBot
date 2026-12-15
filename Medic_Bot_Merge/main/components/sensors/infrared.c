@@ -1,13 +1,23 @@
+// ===========================
+// Bibliotecas privadas
+// ===========================
+
 #include "infrared.h"
+
+// ===========================
+// Bibliotecas publicas
+// ===========================
 
 #include "driver/gpio.h"
 #include <stdbool.h>
 
 #define IR_SENSOR_GPIO GPIO_NUM_4
 
-bool infrared(void)
+static const char *TAG = "INFRARED_SENSOR";
+
+void infrared_init(void)
 {
-    // 1. Configure the GPIO pin as an input
+    // Configure the GPIO pin as an input
     gpio_config_t io_conf = {
         .pin_bit_mask = (1ULL << IR_SENSOR_GPIO),
         .mode = GPIO_MODE_INPUT,
@@ -16,14 +26,11 @@ bool infrared(void)
         .intr_type = GPIO_INTR_DISABLE
     };
     gpio_config(&io_conf);
+}
 
-    // 2. Read the sensor state
+bool read_infrared(void)
+{
     int sensor_state = gpio_get_level(IR_SENSOR_GPIO);
-
-    // Typical TCRT5000 logic: 1 = Black Line (no reflection), 0 = White Floor
-    if (sensor_state == 1) {
-        return true; // Black line detected
-    } else {
-        return false; // Surface is clear (White)
-    }
+    return sensor_state == 1; // Return true if black line detected, false otherwise
+    ESP_LOGI(TAG, "Estado del sensor infrarrojo: %s", sensor_state ? "Línea negra detectada" : "No hay línea negra");
 }
