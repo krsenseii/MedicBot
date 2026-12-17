@@ -1,5 +1,0 @@
-dependencies:
-  esp-idf-lib/i2cdev:
-    version: '*'
-description: shared bus example
-version: 1.0.0

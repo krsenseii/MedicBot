@@ -1,5 +1,0 @@
-dependencies:
-  esp-idf-lib/i2cdev:
-    version: '*'
-description: default
-version: 1.0.0

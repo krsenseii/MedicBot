@@ -1,7 +1,0 @@
-dependencies:
-  esp-idf-lib/i2cdev:
-    version: '*'
-  esp-idf-lib/mpu6050:
-    version: '*'
-description: default
-version: 1.0.0
