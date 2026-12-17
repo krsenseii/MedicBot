@@ -23,10 +23,10 @@ void sensor_controller_task(datos_sensor_t *datos)
     }
 
     datos->ultrasonido = read_ultrasonic();
-    datos->ultrasonido_valido = isfinite(datos->ultrasonido) && datos->ultrasonido >= 0.0f;
     datos->infrarrojo = read_infrared();
-    datos->imu = imu_read_rotation_z();
+    datos->imu = imu_read();
     datos->timestamp_us = esp_timer_get_time();
+
 }
 
 void sensor_controller_read_weight(bool *present)

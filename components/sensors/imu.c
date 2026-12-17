@@ -7,6 +7,7 @@
 #include "esp_timer.h"
 #include "i2cdev.h"
 #include "mpu6050.h"
+#include "imu.h"
 
 #define I2C_PORT      0
 #define SDA_GPIO      21
@@ -75,11 +76,10 @@ void imu_init(void){
 
 }
 
-float imu_read_rotation_z(void)
+float imu_read(void)
 {
 
     // 2. Bucle de lectura y cálculo de desviación
-
     mpu6050_acceleration_t accel = { 0 };
     mpu6050_rotation_t gyro = { 0 };
 
@@ -89,16 +89,13 @@ float imu_read_rotation_z(void)
         last_time_us = now_us;
 
         // Velocidad angular corregida (dps)
-        float gx = gyro.x - gx_offset;
         float gy = gyro.y - gy_offset;
         float gz = gyro.z - gz_offset;
 
         // Ángulos instantáneos desde el acelerómetro
-        float accel_roll  = atan2f(accel.y, accel.z) * RAD_TO_DEG;
         float accel_pitch = atan2f(-accel.x, sqrtf(accel.y * accel.y + accel.z * accel.z)) * RAD_TO_DEG;
 
         // Filtro complementario para Roll y Pitch
-        roll  = ALPHA * (roll + gx * dt) + (1.0f - ALPHA) * accel_roll;
         pitch = ALPHA * (pitch + gy * dt) + (1.0f - ALPHA) * accel_pitch;
 
         // Integración del giroscopio para Yaw (con pequeña zona muerta para reducir deriva)
@@ -107,9 +104,7 @@ float imu_read_rotation_z(void)
         }
 
         // Desviación respecto a la posición inicial
-        float delta_yaw   = yaw;
-
-        return delta_yaw;
+        return yaw;
     }
 
     return 0.0;

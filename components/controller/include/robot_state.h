@@ -8,11 +8,9 @@
 typedef struct {
     float ultrasonido;
     float imu;
-    bool ultrasonido_valido;
-    bool imu_valido;
     bool infrarrojo;
     bool peso;
-    uint8_t infracontador;
+    uint8_t iotcontador;
     int64_t timestamp_us;
 } datos_sensor_t;
 

@@ -3,6 +3,6 @@
 #pragma once
 
 void imu_init(void);
-float imu_read_rotation_z(void);
+float imu_read(void);
 
 #endif // IMU_H

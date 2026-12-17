@@ -25,6 +25,7 @@ typedef enum {
 
 typedef struct {
     datos_sensor_t datos;
+    
     SemaphoreHandle_t mutex;
 } datos_compartidos_t;
 
@@ -59,8 +60,6 @@ static bool escribir_lectura_sensores(const datos_sensor_t *lectura, TickType_t 
 
     s_datos_compartidos.datos.ultrasonido = lectura->ultrasonido;
     s_datos_compartidos.datos.imu = lectura->imu;
-    s_datos_compartidos.datos.ultrasonido_valido = lectura->ultrasonido_valido;
-    s_datos_compartidos.datos.imu_valido = lectura->imu_valido;
     s_datos_compartidos.datos.infrarrojo = lectura->infrarrojo;
     s_datos_compartidos.datos.timestamp_us = lectura->timestamp_us;
     xSemaphoreGive(s_datos_compartidos.mutex);
@@ -118,12 +117,6 @@ static void tarea_controlador_motores(void *pvParameters)
     for (;;) {
         controller_retorno(lectura);
         
-        if (!leer_datos_compartidos(&lectura, pdMS_TO_TICKS(5))) {
-            lectura.imu_valido = false;
-            lectura.ultrasonido_valido = false;
-        }
-        
-
         switch (s_estado_avance) {
             case ESTADO_RETORNO:
                 controller_retorno(lectura);

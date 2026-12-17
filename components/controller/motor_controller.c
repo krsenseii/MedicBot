@@ -14,29 +14,23 @@ static const char *TAG = "motor_ctrl";
 // Ajustes iniciales para motores amarillos DC sin encoder.
 // Afinar estas constantes con el robot apoyado en el suelo.
 
- 
-#define VELOCIDAD_BASE_PWM          150
-#define VELOCIDAD_MIN_PWM           150
+#define VELOCIDAD_BASE_PWM          120
+#define VELOCIDAD_MIN_PWM           120
 #define VELOCIDAD_MAX_PWM           255
 
-
-
 #define DT                          0.02f // 20 ms (50 Hz)
-#define UMBRAL_OBSTACULO_CM         20.0f
+#define UMBRAL_OBSTACULO_CM         5.0f
+
+static uint8_t infracontador = 0;
 
 // =============================================
 // PARAMETROS PID
 // =============================================
 
-// PID desplazamiento Y
-float KpY = 2.0f;
-float KiY = 0.1f;
-float KdY = 0.1f;
-
 // PID rotacion Z
 float KpZ = 2.0f;
 float KiZ = 0.1f;
-float KdZ = 0.1f;
+float KdZ = 0.0f;
 
 // =============================================
 // ESTRUCTURA DE DATOS PARA EL CONTROLADOR PID
@@ -50,7 +44,6 @@ typedef struct {
 
 } PID_t;
 
-PID_t PID_Y = {0};
 PID_t PID_Z = {0};
 
 // =============================================
@@ -90,7 +83,6 @@ void calcular_PWM_motores(float imu, int *vel_izq, int *vel_der)
         return;
     }
 
-    //float correccion_Y = calcular_PID(imu.aceleracion_y, &PID_Y, KpY, KiY, KdY);
     float correccion_Z = calcular_PID(imu, &PID_Z, KpZ, KiZ, KdZ);
 
     float pwm_izq = VELOCIDAD_BASE_PWM - correccion_Z;
@@ -114,13 +106,24 @@ static float limitar(float valor, float minimo, float maximo)
     return valor;
 }
 
+static bool estado_anterior_infra = false;
+
+void contar (bool dato, bool delante){
+
+    if (dato && !estado_anterior_infra && delante) {
+        infracontador++;
+    } else if (dato && !estado_anterior_infra && !delante) {
+        infracontador--;
+    }
+
+    estado_anterior_infra = dato;
+}
+
 static bool controlar_avance(datos_sensor_t datos)
 {
     static int64_t ultimo_log_us = 0;
     int64_t ahora_us = esp_timer_get_time();
     bool log_toca = (ultimo_log_us == 0) || ((ahora_us - ultimo_log_us) >= LOG_INTERVALO_US);
-
-    // Si la IMU o el ultrasonico dejan de dar datos, dejar los motores parados.
 
     if (datos.ultrasonido <= UMBRAL_OBSTACULO_CM) {
         motores_set_velocidad(0, 0);
@@ -132,20 +135,28 @@ static bool controlar_avance(datos_sensor_t datos)
         return true;
     }
 
-    // Error positivo: el robot ha girado a la izquierda; acelerar la rueda
-    // izquierda y frenar la derecha lo devuelve hacia el rumbo inicial.
     int velocidad_izq = 0;
     int velocidad_der = 0;
 
-    calcular_PWM_motores(datos.imu, &velocidad_izq, &velocidad_der);
-    motores_set_velocidad(velocidad_izq, velocidad_der);
+    if (!datos.peso && infracontador < datos.iotcontador) {
+        calcular_PWM_motores(datos.imu, &velocidad_izq, &velocidad_der);
+        motores_set_velocidad(velocidad_izq, velocidad_der);
+        contar(datos.infrarrojo, true);
+
+    } else if (datos.peso && infracontador > 0) {
+        calcular_PWM_motores(datos.imu, &velocidad_izq, &velocidad_der);
+        motores_set_velocidad(-velocidad_der, -velocidad_izq);
+        contar(datos.infrarrojo, false);
+
+    } else {
+        motores_set_velocidad(0, 0);
+        return true;
+    }
 
     if (log_toca) {
-        ESP_LOGI(TAG, "dist=%.1f cm | gz=%.2f | intY=%.2f intZ=%.2f | PWM_L=%d PWM_R=%d",
+        ESP_LOGI(TAG, "dist=%.1f cm | gz=%.2f | PWM_L=%d PWM_R=%d",
                  datos.ultrasonido,
                  datos.imu,
-                 PID_Y.integral,
-                 PID_Z.integral,
                  velocidad_izq,
                  velocidad_der);
         ultimo_log_us = ahora_us;
@@ -153,6 +164,7 @@ static bool controlar_avance(datos_sensor_t datos)
 
     return false;
 }
+
 
 void motor_controller_init(void)
 {
